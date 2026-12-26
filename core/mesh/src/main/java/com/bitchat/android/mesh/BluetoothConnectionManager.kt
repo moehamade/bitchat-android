@@ -378,6 +378,7 @@ class BluetoothConnectionManager(
 
                 // Stop connection tracker
                 connectionTracker.stop()
+                try { packetBroadcaster.shutdown() } catch (_: Exception) { }
             } finally {
                 // Cancel the coroutine scope
                 connectionScope.cancel()

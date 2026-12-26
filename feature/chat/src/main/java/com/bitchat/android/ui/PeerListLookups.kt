@@ -126,15 +126,7 @@ internal class RealPeerListLookups @Inject constructor(
         nostrIdentity.get().getCachedIdentity(geohash)?.publicKeyHex
 
     override fun geohashIdentityPublicKeyHex(geohash: String): String? =
-        try {
-            nostrIdentity.get().deriveIdentity(
-                forGeohash = geohash,
-                context = appContext
-            ).publicKeyHex
-        } catch (e: Exception) {
-            Log.e("GeohashPeopleList", "Failed to derive identity: ${e.message}")
-            null
-        }
+        nostrIdentity.get().getCachedIdentity(geohash)?.publicKeyHex
 }
 
 @Module

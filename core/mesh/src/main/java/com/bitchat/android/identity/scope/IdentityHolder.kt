@@ -36,6 +36,13 @@ class IdentityHolder @Inject constructor(
     val current: IdentityComponent
         get() = synchronized(lock) { component ?: build() }
 
+    /**
+     * Runs [block] while the identity lock is held, so nested reads of [current] see this identity.
+     */
+    fun <T> useCurrent(block: (IdentityComponent) -> T): T = synchronized(lock) {
+        block(component ?: build())
+    }
+
     /** Says that this identity is being wiped. */
     fun beginEnding() {
         _ending.value = true

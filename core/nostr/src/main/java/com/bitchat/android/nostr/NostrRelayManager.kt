@@ -702,6 +702,7 @@ class NostrRelayManager internal constructor(
         relayUrls: List<String>? = null,
         liveLocationToken: Long? = null
     ) {
+        if (!desiredConnected.get()) return
         val targetRelays = (relayUrls ?: synchronized(relaysList) { relaysList.map { it.url } })
             .filter { it.isNotBlank() }
             .distinct()
@@ -996,8 +997,6 @@ class NostrRelayManager internal constructor(
      */
     fun resetAllConnections() {
         synchronized(sessionLock) {
-            // Read before the disconnect, which itself leaves connectivity unwanted.
-            val shouldReconnect = desiredConnected.get()
             disconnect()
 
             synchronized(relaysList) {
@@ -1008,7 +1007,8 @@ class NostrRelayManager internal constructor(
                 }
             }
 
-            if (shouldReconnect) connect()
+            // Read the flag after disconnect, so a panic that cleared it during the reset wins.
+            if (desiredConnected.get()) connect()
         }
     }
     
@@ -1062,6 +1062,7 @@ class NostrRelayManager internal constructor(
             try {
                 clearAllSubscriptions()
                 clearDeduplicationCache()
+                pendingGiftWrapIDs.clear()
                 disconnect()
                 forgetSessionRelays()
                 Log.w(TAG, "🚨 Cleared NostrRelayManager subscriptions, cache, and connections for panic mode")
@@ -1262,19 +1263,21 @@ class NostrRelayManager internal constructor(
                 // Read before the client is taken: a client of the old route then carries the old
                 // generation, and its socket never sends.
                 val route = httpClients.routeGeneration()
+                if (httpClients.routeGeneration() != route) return@runNetworkAction
                 val webSocket = httpClient.newWebSocket(
                     request,
                     RelayWebSocketListener(urlString, currentToken)
                 )
                 socketRoutes[webSocket] = route
                 val existing = connections.putIfAbsent(urlString, webSocket)
+                val routeMoved = httpClients.routeGeneration() != route
                 when {
                     // Checked once the socket is stored. The route's generation advances before its
                     // reset runs, so a reset that already ran is seen here, and one still to come
                     // finds the socket and closes it.
                     retireIfRouteChanged(urlString, webSocket, currentToken) -> Unit
                     existing != null -> webSocket.close(1000, "Duplicate connection")
-                    !desiredConnected.get() || !authorizeRelayConnection(urlString, currentToken).first -> {
+                    routeMoved || !desiredConnected.get() || !authorizeRelayConnection(urlString, currentToken).first -> {
                         connections.remove(urlString, webSocket)
                         webSocket.cancel()
                     }

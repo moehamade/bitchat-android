@@ -181,6 +181,12 @@ class MeshForegroundService : Service() {
         createChannel()
 
         // Notification content is driven by peer-state changes, not a permanent timer.
+        // The service outlives an identity, so it follows the store of each one.
+        ensureUpdateJob()
+    }
+
+    private fun ensureUpdateJob() {
+        if (updateJob?.isActive == true) return
         updateJob = scope.launch {
             appStateStore.get().peers
                 .map { peers -> peers.distinct().size }
@@ -204,6 +210,9 @@ class MeshForegroundService : Service() {
             // again, so the quit ends by starting it in a new process.
             if (intent?.action == ACTION_START) shutdownCoordinator.reopenAfterShutdown()
             return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_START) {
+            ensureUpdateJob()
         }
         when (intent?.action) {
             ACTION_STOP -> {

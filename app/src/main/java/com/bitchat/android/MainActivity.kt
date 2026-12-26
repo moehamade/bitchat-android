@@ -194,7 +194,8 @@ class MainActivity : OrientationAwareActivity() {
         val restored = savedInstanceState.takeUnless { savedScreensStale }
         super.onCreate(restored)
         // Decided from the state the system handed over, not from what is kept of it: the intent
-        // that comes back with discarded state is as old as that state.
+        // that comes back with discarded state is as old as that state. A stale bundle also means
+        // the launch intent belongs to the wiped identity.
         intentHandled = launchIntentAlreadyHandled(
             hasSavedState = savedInstanceState != null,
             savedScreensStale = savedScreensStale,
@@ -564,6 +565,7 @@ class MainActivity : OrientationAwareActivity() {
                     }
                     val geohashChannel = com.bitchat.android.geohash.GeohashChannel(level, geohash)
                     val channelId = com.bitchat.android.geohash.ChannelID.Location(geohashChannel)
+                    chatState.get().setCurrentChannel(null)
                     geohashSession.get().selectLocationChannel(channelId)
                     
                     // Update current geohash state for notifications
@@ -585,8 +587,8 @@ class MainActivity : OrientationAwareActivity() {
         // and otherwise from onNewIntent once onboarding is complete.
         // A sheet is never under anything, so unwind to chat first. When chat
         // is not on the stack the result is false and nothing changes.
-        navigator.popTo(ChatRoute)
-        navigator.goTo(VerificationRoute(chatState.get().selectedPrivateChatPeer.value))
+        if (!navigator.popTo(ChatRoute)) return
+        navigator.goTo(VerificationRoute(peerID = null))
         val qr = verificationService.get().verifyScannedQR(uri.toString())
         if (qr != null) {
             verificationHandler.get().beginQRVerification(qr)

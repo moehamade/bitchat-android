@@ -189,6 +189,11 @@ class PanicClear @Inject constructor(
         }
         reached("admission stopped")
 
+        // Drop relay subscriptions before the screen goes blank, so an event already on the main
+        // dispatcher cannot refill the store while the frame is waiting to clear.
+        stage("geohash relays") { old.geohashSession.panicReleaseRelays() }
+        reached("relays released")
+
         // 3. Blank the screen at once. The steps that follow are slow, and someone under duress must
         // not see messages during them.
         stage("store") { old.appStateStore.clear() }
@@ -202,10 +207,6 @@ class PanicClear @Inject constructor(
             Log.e(TAG, "Could not blank the frame: ${e.javaClass.simpleName}")
         }
         reached("frame blanked")
-        // The subscriptions on the process-wide relay manager, so no relay hears from this
-        // identity in the time the process has left.
-        stage("geohash relays") { old.geohashSession.panicReleaseRelays() }
-        reached("relays released")
 
         // 4. The mesh stops and reports to nobody before its identity ends.
         stage("mesh") {
